@@ -1,0 +1,38 @@
+name: Build unsigned IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - name: Locate project
+        id: loc
+        run: |
+          PROJ=$(find . -name "Calculator Plus.xcodeproj" -type d | head -1)
+          echo "dir=$(dirname "$PROJ")" >> "$GITHUB_OUTPUT"
+      - name: Build (no signing)
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: |
+          set -eo pipefail
+          xcodebuild \
+            -project "Calculator Plus.xcodeproj" \
+            -scheme "Calculator Plus" \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            clean build
+      - name: Package IPA
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: |
+          set -eo pipefail
+          APP="build/Build/Products/Release-iphoneos/Calculator Plus.app"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry "Calculator Plus.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-Plus-ipa
+          path: "**/Calculator Plus.ipa"
+          if-no-files-found: error
