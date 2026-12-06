@@ -62,6 +62,32 @@ final class MediaStore: ObservableObject {
         reload()
     }
 
+    func delete(_ items: [MediaItem]) {
+        for item in items { try? FileManager.default.removeItem(at: item.url) }
+        reload()
+    }
+
+    // MARK: - Metadata helpers
+
+    func fileSizeString(_ item: MediaItem) -> String {
+        let bytes = (try? item.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let f = ByteCountFormatter()
+        f.allowedUnits = [.useMB, .useGB]
+        f.countStyle = .file
+        return f.string(fromByteCount: Int64(bytes))
+    }
+
+    func durationSeconds(_ item: MediaItem) -> Double {
+        guard item.kind == .video else { return 0 }
+        return CMTimeGetSeconds(AVURLAsset(url: item.url).duration)
+    }
+
+    static func timeString(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds > 0 else { return "0:00" }
+        let s = Int(seconds.rounded())
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
     // MARK: - Thumbnails
 
     func thumbnail(for item: MediaItem, maxSize: CGFloat = 400) -> UIImage? {

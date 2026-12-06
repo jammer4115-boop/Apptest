@@ -196,43 +196,52 @@ final class CameraManager: NSObject, ObservableObject {
     func startRecording() {
         dataQueue.async {
             guard !self.recording else { return }
-            let url = MediaStore.shared.newVideoURL()
-            guard let w = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return }
-
-            let dims = self.videoInput.map { CMVideoFormatDescriptionGetDimensions($0.device.activeFormat.formatDescription) }
-            let width = Int(dims?.width ?? 1920)
-            let height = Int(dims?.height ?? 1080)
-
-            let vSettings: [String: Any] = [
-                AVVideoCodecKey: AVVideoCodecType.h264,
-                AVVideoWidthKey: width,
-                AVVideoHeightKey: height
-            ]
-            let vInput = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
-            vInput.expectsMediaDataInRealTime = true
-            vInput.transform = self.portraitTransform()
-            if w.canAdd(vInput) { w.add(vInput) }
-
-            let aSettings: [String: Any] = [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVNumberOfChannelsKey: 1,
-                AVSampleRateKey: 44100,
-                AVEncoderBitRateKey: 64000
-            ]
-            let aInput = AVAssetWriterInput(mediaType: .audio, outputSettings: aSettings)
-            aInput.expectsMediaDataInRealTime = true
-            if w.canAdd(aInput) { w.add(aInput) }
-
-            w.startWriting()
-
-            self.writer = w
-            self.writerVideo = vInput
-            self.writerAudio = aInput
+            self.currentVideoURL = MediaStore.shared.newVideoURL()
+            self.writer = nil
+            self.writerVideo = nil
+            self.writerAudio = nil
             self.writerStarted = false
-            self.currentVideoURL = url
             self.recording = true
             DispatchQueue.main.async { self.isRecording = true }
         }
+    }
+
+    /// Built on the first video frame, using the frame's real dimensions so the
+    /// writer input always matches the incoming buffers.
+    private func makeWriter(for sampleBuffer: CMSampleBuffer) {
+        guard let url = currentVideoURL,
+              let fmt = CMSampleBufferGetFormatDescription(sampleBuffer),
+              let w = try? AVAssetWriter(outputURL: url, fileType: .mp4) else {
+            recording = false
+            return
+        }
+        let dims = CMVideoFormatDescriptionGetDimensions(fmt)
+
+        let vSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: Int(dims.width),
+            AVVideoHeightKey: Int(dims.height)
+        ]
+        let vInput = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
+        vInput.expectsMediaDataInRealTime = true
+        vInput.transform = portraitTransform()
+        if w.canAdd(vInput) { w.add(vInput) }
+
+        let aSettings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVNumberOfChannelsKey: 1,
+            AVSampleRateKey: 44100,
+            AVEncoderBitRateKey: 64000
+        ]
+        let aInput = AVAssetWriterInput(mediaType: .audio, outputSettings: aSettings)
+        aInput.expectsMediaDataInRealTime = true
+        if w.canAdd(aInput) { w.add(aInput) }
+
+        w.startWriting()
+        writer = w
+        writerVideo = vInput
+        writerAudio = aInput
+        writerStarted = false
     }
 
     func stopRecording(completion: (() -> Void)? = nil) {
@@ -314,8 +323,10 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
             }
         }
 
-        // Append to writer
-        guard recording, let w = writer, let vIn = writerVideo else { return }
+        // Append to writer (build it lazily on the first frame)
+        guard recording else { return }
+        if writer == nil { makeWriter(for: sampleBuffer) }
+        guard let w = writer, let vIn = writerVideo else { return }
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         if !writerStarted {
             w.startSession(atSourceTime: pts)

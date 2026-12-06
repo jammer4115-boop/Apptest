@@ -1,31 +1,46 @@
 import SwiftUI
 import UIKit
 
-/// A transparent full-screen view that reports every single tap immediately,
-/// including rapid repeats (used for capture taps and quad-tap exit detection).
-struct TapCatcher: UIViewRepresentable {
-    var onTap: () -> Void
+/// Transparent full-screen gesture layer.
+/// - `onSingleTap`: one finger, one tap (used for capture).
+/// - `onExit`: four fingers tapped four times in a row (used to exit/unlock).
+struct GestureCatcher: UIViewRepresentable {
+    var onSingleTap: (() -> Void)? = nil
+    var onExit: (() -> Void)? = nil
 
-    func makeCoordinator() -> Coordinator { Coordinator(onTap: onTap) }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
         v.backgroundColor = .clear
-        v.isMultipleTouchEnabled = false
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handle))
-        tap.numberOfTapsRequired = 1
-        tap.cancelsTouchesInView = false
-        v.addGestureRecognizer(tap)
+        v.isMultipleTouchEnabled = true
+
+        if onSingleTap != nil {
+            let single = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.single))
+            single.numberOfTapsRequired = 1
+            single.numberOfTouchesRequired = 1
+            single.cancelsTouchesInView = false
+            v.addGestureRecognizer(single)
+        }
+
+        if onExit != nil {
+            let exit = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.exit))
+            exit.numberOfTapsRequired = 4
+            exit.numberOfTouchesRequired = 4
+            exit.cancelsTouchesInView = false
+            v.addGestureRecognizer(exit)
+        }
         return v
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.onTap = onTap
+        context.coordinator.parent = self
     }
 
     final class Coordinator: NSObject {
-        var onTap: () -> Void
-        init(onTap: @escaping () -> Void) { self.onTap = onTap }
-        @objc func handle() { onTap() }
+        var parent: GestureCatcher
+        init(_ parent: GestureCatcher) { self.parent = parent }
+        @objc func single() { parent.onSingleTap?() }
+        @objc func exit() { parent.onExit?() }
     }
 }

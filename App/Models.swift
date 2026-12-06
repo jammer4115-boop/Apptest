@@ -72,6 +72,33 @@ enum DisguiseType: String, CaseIterable, Codable {
     }
 }
 
+enum EntryMode: String, CaseIterable, Codable {
+    case calculator, photo
+
+    var title: String { self == .calculator ? "Calculator" : "Photo" }
+}
+
+enum AppIconChoice: String, CaseIterable, Codable {
+    case calculator, iosCalculator, spotify
+
+    var title: String {
+        switch self {
+        case .calculator: return "Calculator"
+        case .iosCalculator: return "Calculator (iOS)"
+        case .spotify: return "Spotify"
+        }
+    }
+
+    /// nil = the primary app icon.
+    var alternateName: String? {
+        switch self {
+        case .calculator: return nil
+        case .iosCalculator: return "AppIconiOSCalc"
+        case .spotify: return "AppIconSpotify"
+        }
+    }
+}
+
 enum CompressionLevel: String, CaseIterable, Codable {
     case low, medium
 

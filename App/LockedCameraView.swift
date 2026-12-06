@@ -5,32 +5,24 @@ struct LockedCameraView: View {
     @EnvironmentObject var app: AppState
     @StateObject private var camera = CameraManager()
 
-    @State private var tapTimes: [Date] = []
-    @State private var showPrompt = true
+    @State private var showPrompt = false
     @State private var ready = false
-
-    private let quadWindow: TimeInterval = 1.2
 
     var body: some View {
         ZStack {
             // Static disguise
             if app.disguise == .cover {
-                Image("CoverImage")
-                    .resizable()
-                    .scaledToFill()
-                    .ignoresSafeArea()
+                DisguiseImageView()
             } else {
                 Color.black.ignoresSafeArea()
             }
 
-            // Tap layer
-            TapCatcher(onTap: handleTap)
+            // Gesture layer: single-finger tap = capture, four-finger ×4 = exit
+            GestureCatcher(onSingleTap: handleCapture, onExit: exitLocked)
                 .ignoresSafeArea()
 
-            // Intro prompt
             if showPrompt {
-                promptCard
-                    .transition(.opacity)
+                promptCard.transition(.opacity)
             }
 
             if camera.permissionDenied {
@@ -47,11 +39,10 @@ struct LockedCameraView: View {
     private var promptCard: some View {
         VStack(spacing: 8) {
             Image(systemName: "hand.tap.fill").font(.system(size: 26))
-            Text("Quadruple-tap anywhere to exit")
+            Text("Tap with four fingers, four times, to exit")
                 .font(.system(size: 15, weight: .semibold))
-            Text(modeHint)
-                .font(.system(size: 12))
-                .opacity(0.7)
+                .multilineTextAlignment(.center)
+            Text(modeHint).font(.system(size: 12)).opacity(0.7)
         }
         .foregroundColor(.white)
         .padding(20)
@@ -61,9 +52,8 @@ struct LockedCameraView: View {
 
     private var deniedCard: some View {
         VStack(spacing: 8) {
-            Text("Camera access is off")
-                .font(.system(size: 15, weight: .semibold))
-            Text("Quadruple-tap to exit, then enable Camera in iOS Settings.")
+            Text("Camera access is off").font(.system(size: 15, weight: .semibold))
+            Text("Four-finger quadruple-tap to exit, then enable Camera in iOS Settings.")
                 .font(.system(size: 12)).multilineTextAlignment(.center)
         }
         .foregroundColor(.white)
@@ -85,6 +75,15 @@ struct LockedCameraView: View {
     private func enter() {
         Haptics.prepare()
         UIApplication.shared.isIdleTimerDisabled = true
+
+        if !app.hasSeenLockHint {
+            showPrompt = true
+            app.hasSeenLockHint = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+                withAnimation(.easeOut(duration: 0.6)) { showPrompt = false }
+            }
+        }
+
         camera.requestAccess { granted in
             guard granted else { return }
             camera.configure(facing: app.facing,
@@ -94,10 +93,6 @@ struct LockedCameraView: View {
             camera.beginLockedSession()
             ready = true
         }
-        // Auto-fade the prompt.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
-            withAnimation(.easeOut(duration: 0.6)) { showPrompt = false }
-        }
     }
 
     private func leave() {
@@ -105,32 +100,18 @@ struct LockedCameraView: View {
         camera.endLockedSession()
     }
 
-    // MARK: - Taps
+    // MARK: - Capture
 
-    private func handleTap() {
-        let now = Date()
-        tapTimes.append(now)
-        tapTimes = tapTimes.filter { now.timeIntervalSince($0) <= quadWindow }
-
-        if tapTimes.count >= 4 {
-            tapTimes.removeAll()
-            exitLocked()
-            return
-        }
-
-        if showPrompt {
-            withAnimation(.easeOut(duration: 0.4)) { showPrompt = false }
-        }
-
+    private func handleCapture() {
         guard ready else { return }
         switch app.mode {
         case .photo:
             camera.capturePhoto()
-            Haptics.subtleTap()          // subtle haptic only in photo mode
+            Haptics.tap()                 // subtle haptic only in photo mode
         case .video:
-            camera.grabInVideoStill()     // no haptic in video mode
+            camera.grabInVideoStill()      // no haptic in video mode
         case .security:
-            break                         // taps do nothing in security mode
+            break                          // taps do nothing in security mode
         }
     }
 

@@ -1,25 +1,33 @@
 import SwiftUI
+import UIKit
 
-/// Where the app currently is once the calculator gate has been passed.
+/// Where the app currently is once the front disguise has been passed.
 enum Route {
-    case calculator      // locked disguise front (always the cold-launch screen)
+    case entry           // front disguise (calculator OR photo) — the cold-launch screen
     case home            // main security screen
     case lockedCamera    // discreet capture is active
 }
 
 final class AppState: ObservableObject {
     // Navigation
-    @Published var route: Route = .calculator
+    @Published var route: Route = .entry
 
-    // Settings (persisted)
+    // Camera settings (persisted)
     @Published var facing: CameraFacing { didSet { save(facing.rawValue, "facing") } }
     @Published var resolution: Resolution { didSet { save(resolution.rawValue, "resolution") } }
     @Published var frameRate: FrameRate { didSet { save(String(frameRate.rawValue), "frameRate") } }
     @Published var mode: CaptureMode { didSet { save(mode.rawValue, "mode") } }
     @Published var disguise: DisguiseType { didSet { save(disguise.rawValue, "disguise") } }
 
-    // App passcode (the calculator unlock code) and photo-bank passcode.
-    // Both default to 1738 and can be changed in Settings.
+    // Front disguise + behaviour
+    @Published var entryMode: EntryMode { didSet { save(entryMode.rawValue, "entryMode") } }
+    @Published var requireGalleryPasscode: Bool { didSet { d.set(requireGalleryPasscode, forKey: "reqGalleryPass") } }
+    @Published var hasCustomCover: Bool { didSet { d.set(hasCustomCover, forKey: "hasCustomCover") } }
+    @Published var hasSeenLockHint: Bool { didSet { d.set(hasSeenLockHint, forKey: "hasSeenLockHint") } }
+
+    @Published var appIcon: AppIconChoice { didSet { save(appIcon.rawValue, "appIcon"); applyIcon() } }
+
+    // Passcodes
     @Published var appPasscode: String { didSet { save(appPasscode, "appPasscode") } }
     @Published var bankPasscode: String { didSet { save(bankPasscode, "bankPasscode") } }
 
@@ -32,18 +40,46 @@ final class AppState: ObservableObject {
         frameRate = FrameRate(rawValue: Int(dd.string(forKey: "frameRate") ?? "") ?? 30) ?? .fps30
         mode = CaptureMode(rawValue: dd.string(forKey: "mode") ?? "") ?? .photo
         disguise = DisguiseType(rawValue: dd.string(forKey: "disguise") ?? "") ?? .black
+        entryMode = EntryMode(rawValue: dd.string(forKey: "entryMode") ?? "") ?? .calculator
+        requireGalleryPasscode = dd.object(forKey: "reqGalleryPass") as? Bool ?? true
+        hasCustomCover = dd.bool(forKey: "hasCustomCover")
+        hasSeenLockHint = dd.bool(forKey: "hasSeenLockHint")
+        appIcon = AppIconChoice(rawValue: dd.string(forKey: "appIcon") ?? "") ?? .calculator
         appPasscode = dd.string(forKey: "appPasscode") ?? "1738"
         bankPasscode = dd.string(forKey: "bankPasscode") ?? "1738"
     }
 
-    private func save(_ value: String, _ key: String) {
-        d.set(value, forKey: key)
+    private func save(_ value: String, _ key: String) { d.set(value, forKey: key) }
+
+    func relock() { route = .entry }
+
+    // MARK: - App icon
+
+    func applyIcon() {
+        guard UIApplication.shared.supportsAlternateIcons else { return }
+        let name = appIcon.alternateName
+        guard UIApplication.shared.alternateIconName != name else { return }
+        UIApplication.shared.setAlternateIconName(name) { _ in }
     }
 
-    /// Re-lock to the calculator. Called on cold launch and whenever the app
-    /// is backgrounded, so reopening (including after a power cycle) always
-    /// shows the calculator disguise.
-    func relock() {
-        route = .calculator
+    // MARK: - Custom disguise/entry image
+
+    var customCoverURL: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent("custom_cover.jpg")
+    }
+
+    func customCoverImage() -> UIImage? {
+        hasCustomCover ? UIImage(contentsOfFile: customCoverURL.path) : nil
+    }
+
+    func setCustomCover(_ data: Data) {
+        try? data.write(to: customCoverURL)
+        hasCustomCover = true
+    }
+
+    func clearCustomCover() {
+        try? FileManager.default.removeItem(at: customCoverURL)
+        hasCustomCover = false
     }
 }

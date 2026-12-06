@@ -29,8 +29,8 @@ struct RootView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             switch app.route {
-            case .calculator:
-                CalculatorView()
+            case .entry:
+                EntryGateView()
             case .home:
                 HomeView()
             case .lockedCamera:
