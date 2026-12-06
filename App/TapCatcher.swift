@@ -3,7 +3,7 @@ import UIKit
 
 /// Transparent full-screen gesture layer.
 /// - `onSingleTap`: one finger, one tap (used for capture).
-/// - `onExit`: four fingers tapped four times in a row (used to exit/unlock).
+/// - `onExit`: three fingers tapped three times in a row (used to exit/unlock).
 struct GestureCatcher: UIViewRepresentable {
     var onSingleTap: (() -> Void)? = nil
     var onExit: (() -> Void)? = nil
@@ -25,8 +25,8 @@ struct GestureCatcher: UIViewRepresentable {
 
         if onExit != nil {
             let exit = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.exit))
-            exit.numberOfTapsRequired = 4
-            exit.numberOfTouchesRequired = 4
+            exit.numberOfTapsRequired = 3
+            exit.numberOfTouchesRequired = 3
             exit.cancelsTouchesInView = false
             v.addGestureRecognizer(exit)
         }

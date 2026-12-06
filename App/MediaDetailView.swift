@@ -10,6 +10,7 @@ struct SwipeableDetailView: View {
     @State private var status: String?
     @State private var working = false
     @State private var showDeleteConfirm = false
+    @State private var dragOffset: CGFloat = 0
 
     init(items: [MediaItem], startIndex: Int) {
         _items = State(initialValue: items)
@@ -20,9 +21,11 @@ struct SwipeableDetailView: View {
         items.indices.contains(index) ? items[index] : nil
     }
 
+    private var bgOpacity: Double { 1 - min(Double(dragOffset) / 600, 0.5) }
+
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.black.opacity(bgOpacity).ignoresSafeArea()
 
             if items.isEmpty {
                 Text("No items").foregroundColor(.white.opacity(0.5))
@@ -33,6 +36,8 @@ struct SwipeableDetailView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                .offset(y: dragOffset)
+                .simultaneousGesture(dismissDrag)
             }
 
             VStack {
@@ -40,6 +45,7 @@ struct SwipeableDetailView: View {
                 Spacer()
                 if current != nil { actionBar }
             }
+            .zIndex(2)
 
             if working {
                 ProgressView().scaleEffect(1.4).tint(.white)
@@ -63,20 +69,41 @@ struct SwipeableDetailView: View {
         }
     }
 
+    // Swipe down anywhere (that isn't the video surface) to dismiss.
+    private var dismissDrag: some Gesture {
+        DragGesture(minimumDistance: 15)
+            .onChanged { v in
+                if v.translation.height > 0, v.translation.height > abs(v.translation.width) {
+                    dragOffset = v.translation.height
+                }
+            }
+            .onEnded { v in
+                if dragOffset > 120 { dismiss() }
+                else { withAnimation(.spring(response: 0.3)) { dragOffset = 0 } }
+            }
+    }
+
     private var topBar: some View {
         HStack {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold))
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(.black.opacity(0.4)))
+                    .contentShape(Circle())
             }
             Spacer()
             if let item = current {
-                Text(infoLine(item)).font(.system(size: 12)).opacity(0.8)
+                Text(infoLine(item))
+                    .font(.system(size: 12)).foregroundColor(.white).opacity(0.85)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Capsule().fill(.black.opacity(0.4)))
             }
             Spacer()
-            Image(systemName: "chevron.down").opacity(0)   // balance
+            Color.clear.frame(width: 44, height: 44)   // balance
         }
-        .foregroundColor(.white)
-        .padding(.horizontal, 18).padding(.top, 14)
+        .padding(.horizontal, 14).padding(.top, 10)
     }
 
     private func infoLine(_ item: MediaItem) -> String {
@@ -114,7 +141,7 @@ struct SwipeableDetailView: View {
         }
         .foregroundColor(tint)
         .frame(maxWidth: .infinity).padding(.vertical, 10)
-        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func deleteCurrent() {
@@ -147,7 +174,26 @@ struct DetailPage: View {
                 Color.black
             }
         case .video:
-            VideoPlayer(player: AVPlayer(url: item.url))
+            VideoPlayerNoAirplay(url: item.url)
         }
     }
+}
+
+/// AVPlayerViewController wrapper with external playback (AirPlay) disabled,
+/// which removes the AirPlay button from the transport controls.
+struct VideoPlayerNoAirplay: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let vc = AVPlayerViewController()
+        let player = AVPlayer(url: url)
+        player.allowsExternalPlayback = false
+        vc.player = player
+        vc.updatesNowPlayingInfoCenter = false
+        vc.allowsPictureInPicturePlayback = false
+        vc.videoGravity = .resizeAspect
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Context) {}
 }

@@ -25,6 +25,10 @@ final class AppState: ObservableObject {
     @Published var hasCustomCover: Bool { didSet { d.set(hasCustomCover, forKey: "hasCustomCover") } }
     @Published var hasSeenLockHint: Bool { didSet { d.set(hasSeenLockHint, forKey: "hasSeenLockHint") } }
 
+    // Video-mode tap behaviour
+    @Published var videoTapPhotoEnabled: Bool { didSet { d.set(videoTapPhotoEnabled, forKey: "videoTapPhoto") } }
+    @Published var videoTapHaptic: Bool { didSet { d.set(videoTapHaptic, forKey: "videoTapHaptic") } }
+
     @Published var appIcon: AppIconChoice { didSet { save(appIcon.rawValue, "appIcon"); applyIcon() } }
 
     // Passcodes
@@ -44,6 +48,8 @@ final class AppState: ObservableObject {
         requireGalleryPasscode = dd.object(forKey: "reqGalleryPass") as? Bool ?? true
         hasCustomCover = dd.bool(forKey: "hasCustomCover")
         hasSeenLockHint = dd.bool(forKey: "hasSeenLockHint")
+        videoTapPhotoEnabled = dd.object(forKey: "videoTapPhoto") as? Bool ?? true
+        videoTapHaptic = dd.bool(forKey: "videoTapHaptic")
         appIcon = AppIconChoice(rawValue: dd.string(forKey: "appIcon") ?? "") ?? .calculator
         appPasscode = dd.string(forKey: "appPasscode") ?? "1738"
         bankPasscode = dd.string(forKey: "bankPasscode") ?? "1738"

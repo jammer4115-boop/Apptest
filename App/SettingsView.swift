@@ -26,7 +26,7 @@ struct SettingsView: View {
                     }
                     Text(app.entryMode == .calculator
                          ? "Opens as a calculator. Type your code then “=” to enter."
-                         : "Opens as a photo. Tap with four fingers, four times, to enter.")
+                         : "Opens as a photo. Tap with three fingers, three times, to enter.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
@@ -45,6 +45,15 @@ struct SettingsView: View {
                         }
                     }
                     Text("Used as the cover while capturing, and as the Photo front screen. Static — never changes.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+
+                // Video mode
+                Section("Video Mode") {
+                    Toggle("Allow in-video photos", isOn: $app.videoTapPhotoEnabled)
+                    Toggle("Haptic on in-video photo", isOn: $app.videoTapHaptic)
+                        .disabled(!app.videoTapPhotoEnabled)
+                    Text("When on, a single tap during video recording grabs a still. Turn off to disable tapping for photos while recording.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
@@ -99,13 +108,13 @@ struct SettingsView: View {
     private var controls: some View {
         Section("Controls") {
             control("Open the app",
-                    "Calculator front: type the code then “=”. Photo front: four-finger quadruple-tap.")
+                    "Calculator front: type the code then “=”. Photo front: three-finger triple-tap.")
             control("Start capturing",
                     "On the home screen pick Photo / Video / Security Cam, then Start Camera. The disguise appears and capture begins right away.")
             control("Take a shot",
                     "Photo mode: tap (one finger) for a photo, with a subtle haptic. Video mode: records the whole time; a tap grabs an in-video photo (no haptic). Security Cam: records automatically while motion is detected.")
             control("Exit capture",
-                    "Tap with four fingers, four times. (The iOS Home swipe can't be fully blocked by an app — for a hard lockdown use Guided Access.)")
+                    "Tap with three fingers, three times. (The iOS Home swipe can't be fully blocked by an app — for a hard lockdown use Guided Access.)")
             control("Green dot & flash",
                     "iOS always shows the green camera dot while capturing — no app can hide it. The flash is never used.")
         }

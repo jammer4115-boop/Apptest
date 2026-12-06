@@ -39,7 +39,7 @@ struct LockedCameraView: View {
     private var promptCard: some View {
         VStack(spacing: 8) {
             Image(systemName: "hand.tap.fill").font(.system(size: 26))
-            Text("Tap with four fingers, four times, to exit")
+            Text("Tap with three fingers, three times, to exit")
                 .font(.system(size: 15, weight: .semibold))
                 .multilineTextAlignment(.center)
             Text(modeHint).font(.system(size: 12)).opacity(0.7)
@@ -53,7 +53,7 @@ struct LockedCameraView: View {
     private var deniedCard: some View {
         VStack(spacing: 8) {
             Text("Camera access is off").font(.system(size: 15, weight: .semibold))
-            Text("Four-finger quadruple-tap to exit, then enable Camera in iOS Settings.")
+            Text("Three-finger triple-tap to exit, then enable Camera in iOS Settings.")
                 .font(.system(size: 12)).multilineTextAlignment(.center)
         }
         .foregroundColor(.white)
@@ -109,7 +109,9 @@ struct LockedCameraView: View {
             camera.capturePhoto()
             Haptics.tap()                 // subtle haptic only in photo mode
         case .video:
-            camera.grabInVideoStill()      // no haptic in video mode
+            guard app.videoTapPhotoEnabled else { break }   // optional in-video photos
+            camera.grabInVideoStill()
+            if app.videoTapHaptic { Haptics.tap() }          // optional haptic in video mode
         case .security:
             break                          // taps do nothing in security mode
         }
