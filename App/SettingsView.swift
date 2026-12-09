@@ -24,9 +24,7 @@ struct SettingsView: View {
                     Picker("Entry", selection: $app.entryMode) {
                         ForEach(EntryMode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    Text(app.entryMode == .calculator
-                         ? "Opens as a calculator. Type your code then “=” to enter."
-                         : "Opens as a photo. Tap with three fingers, three times, to enter.")
+                    Text(entryHint)
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
@@ -35,17 +33,22 @@ struct SettingsView: View {
                     Picker("Disguise", selection: $app.disguise) {
                         ForEach(DisguiseType.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    coverPreview
-                    PhotosPicker(selection: $pickerItem, matching: .images) {
-                        Label("Choose Photo", systemImage: "photo")
-                    }
-                    if app.hasCustomCover {
-                        Button(role: .destructive) { app.clearCustomCover() } label: {
-                            Label("Reset to Default", systemImage: "arrow.uturn.backward")
+                    if app.disguise == .cover {
+                        coverPreview
+                        PhotosPicker(selection: $pickerItem, matching: .images) {
+                            Label("Choose Photo", systemImage: "photo")
                         }
+                        if app.hasCustomCover {
+                            Button(role: .destructive) { app.clearCustomCover() } label: {
+                                Label("Reset to Default", systemImage: "arrow.uturn.backward")
+                            }
+                        }
+                        Text("Shown over the screen while capturing, and as the Photo front screen. Static — never changes.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if app.disguise == .lockScreen {
+                        Text("A false iOS lock screen with a live clock, date and battery (shows charging when plugged in). No passcode works — exit with a three-finger triple-tap.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Text("Used as the cover while capturing, and as the Photo front screen. Static — never changes.")
-                        .font(.footnote).foregroundStyle(.secondary)
                 }
 
                 // Video mode
@@ -54,6 +57,14 @@ struct SettingsView: View {
                     Toggle("Haptic on in-video photo", isOn: $app.videoTapHaptic)
                         .disabled(!app.videoTapPhotoEnabled)
                     Text("When on, a single tap during video recording grabs a still. Turn off to disable tapping for photos while recording.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+
+                // Recording
+                Section("Recording") {
+                    Toggle("Auto-record on open", isOn: $app.autoRecordOnOpen)
+                    Toggle("Two-finger double-tap to record", isOn: $app.twoFingerRecordEnabled)
+                    Text("Auto-record opens the app straight into recording behind the disguise, with your last settings. The two-finger double-tap starts or stops recording (with a haptic) while in the disguise. Recording survives Control Center and partial swipes — it only ends when you fully swipe out of the app.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
@@ -89,6 +100,14 @@ struct SettingsView: View {
         }
     }
 
+    private var entryHint: String {
+        switch app.entryMode {
+        case .calculator: return "Opens as a calculator. Type your code then “=” to enter."
+        case .photo: return "Opens as a photo. Tap with three fingers, three times, to enter."
+        case .settings: return "Opens as a replica Settings screen (scroll only). Tap the microphone in the search bar 10 times to enter."
+        }
+    }
+
     @ViewBuilder private var coverPreview: some View {
         let img = app.customCoverImage()
         Group {
@@ -113,6 +132,8 @@ struct SettingsView: View {
                     "On the home screen pick Photo / Video / Security Cam, then Start Camera. The disguise appears and capture begins right away.")
             control("Take a shot",
                     "Photo mode: tap (one finger) for a photo, with a subtle haptic. Video mode: records the whole time; a tap grabs an in-video photo (no haptic). Security Cam: records automatically while motion is detected.")
+            control("Quick record",
+                    "While in the disguise, two-finger double-tap to start or stop recording (with a subtle haptic). Turn this off in Recording settings.")
             control("Exit capture",
                     "Tap with three fingers, three times. (The iOS Home swipe can't be fully blocked by an app — for a hard lockdown use Guided Access.)")
             control("Green dot & flash",

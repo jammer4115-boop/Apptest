@@ -7,18 +7,25 @@ struct LockedCameraView: View {
 
     @State private var showPrompt = false
     @State private var ready = false
+    @State private var wasBackgrounded = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
             // Static disguise
-            if app.disguise == .cover {
+            switch app.disguise {
+            case .cover:
                 DisguiseImageView()
-            } else {
+            case .lockScreen:
+                FakeLockScreenView()
+            case .black:
                 Color.black.ignoresSafeArea()
             }
 
             // Gesture layer: single-finger tap = capture, four-finger ×4 = exit
-            GestureCatcher(onSingleTap: handleCapture, onExit: exitLocked)
+            GestureCatcher(onSingleTap: handleCapture,
+                           onRecord: app.twoFingerRecordEnabled ? handleRecordToggle : nil,
+                           onExit: exitLocked)
                 .ignoresSafeArea()
 
             if showPrompt {
@@ -34,6 +41,20 @@ struct LockedCameraView: View {
         .defersSystemGestures(on: .bottom)       // require a second swipe to go Home
         .onAppear(perform: enter)
         .onDisappear(perform: leave)
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background:
+                // Full exit: stop & save. Control Center / partial swipes are
+                // .inactive and are ignored, so recording survives those.
+                camera.endLockedSession()
+                if app.autoRecordOnOpen { wasBackgrounded = true }
+                else { app.route = .entry }
+            case .active:
+                if wasBackgrounded { wasBackgrounded = false; armCamera() }
+            default:
+                break
+            }
+        }
     }
 
     private var promptCard: some View {
@@ -67,6 +88,7 @@ struct LockedCameraView: View {
         case .photo: return "Tap to take a photo"
         case .video: return "Recording — tap for an in-video photo"
         case .security: return "Recording starts when motion is detected"
+        case .sentry: return "Taking a photo every 0.5s"
         }
     }
 
@@ -86,13 +108,18 @@ struct LockedCameraView: View {
 
         camera.requestAccess { granted in
             guard granted else { return }
-            camera.configure(facing: app.facing,
-                             resolution: app.resolution,
-                             frameRate: app.frameRate,
-                             mode: app.mode)
-            camera.beginLockedSession()
-            ready = true
+            armCamera()
         }
+    }
+
+    private func armCamera() {
+        camera.configure(facing: app.facing,
+                         resolution: app.resolution,
+                         frameRate: app.frameRate,
+                         mode: app.mode,
+                         lens: app.backLens)
+        camera.beginLockedSession()
+        ready = true
     }
 
     private func leave() {
@@ -112,9 +139,15 @@ struct LockedCameraView: View {
             guard app.videoTapPhotoEnabled else { break }   // optional in-video photos
             camera.grabInVideoStill()
             if app.videoTapHaptic { Haptics.tap() }          // optional haptic in video mode
-        case .security:
-            break                          // taps do nothing in security mode
+        case .security, .sentry:
+            break                          // taps do nothing; capture is automatic
         }
+    }
+
+    private func handleRecordToggle() {
+        guard ready, app.mode == .photo || app.mode == .video else { return }
+        Haptics.tap()
+        camera.toggleManualRecording()
     }
 
     private func exitLocked() {

@@ -34,13 +34,6 @@ struct HomeView: View {
 
     private var header: some View {
         HStack {
-            HStack(spacing: 8) {
-                Image(systemName: "lock.shield.fill")
-                    .foregroundColor(.white.opacity(0.9))
-                Text("App")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(.white)
-            }
             Spacer()
             Button { showSettings = true } label: {
                 Image(systemName: "gearshape.fill")
@@ -68,6 +61,12 @@ struct HomeView: View {
                 .pickerStyle(.segmented)
                 .frame(width: 150)
             }
+            if app.facing == .back {
+                divider
+                settingRow("Lens") {
+                    menuPicker(selection: $app.backLens, options: BackLens.allCases) { $0.title }
+                }
+            }
             divider
             settingRow("Resolution") {
                 menuPicker(selection: $app.resolution, options: Resolution.allCases) { $0.title }
@@ -85,25 +84,12 @@ struct HomeView: View {
         Button {
             app.route = .lockedCamera
         } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "camera.aperture")
-                    .font(.system(size: 30, weight: .regular))
-                    .foregroundColor(.white)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Start Camera")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(.white)
-                    Text("Launch discreet capture")
-                        .font(.system(size: 13))
-                        .foregroundColor(.white.opacity(0.55))
-                }
-                Spacer()
-                Image(systemName: "arrow.right")
-                    .foregroundColor(.white.opacity(0.7))
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity)
-            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
+            Text("Start")
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 22)
+                .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
         }
     }
 
@@ -115,14 +101,14 @@ struct HomeView: View {
                      subtitle: "\(store.items.count) item\(store.items.count == 1 ? "" : "s")")
             }
             Button { showSettings = true } label: {
-                tile(icon: "gearshape", title: "Settings", subtitle: "Disguise & codes")
+                tile(icon: "gearshape", title: "Settings", subtitle: nil)
             }
         }
     }
 
     // MARK: - Small helpers
 
-    private func tile(icon: String, title: String, subtitle: String) -> some View {
+    private func tile(icon: String, title: String, subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 20))
@@ -130,9 +116,11 @@ struct HomeView: View {
             Text(title)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.white)
-            Text(subtitle)
-                .font(.system(size: 12))
-                .foregroundColor(.white.opacity(0.5))
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundColor(.white.opacity(0.5))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)

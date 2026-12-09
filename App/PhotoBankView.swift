@@ -11,6 +11,7 @@ struct PhotoBankView: View {
     @State private var selecting = false
     @State private var selected: Set<String> = []
     @State private var detail: IndexWrap?
+    @State private var showBatchDelete = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 1), count: 3)
 
@@ -73,6 +74,15 @@ struct PhotoBankView: View {
             }
         }
         .onAppear { store.reload() }
+        .alert("Delete \(selected.count) item\(selected.count == 1 ? "" : "s")?", isPresented: $showBatchDelete) {
+            Button("Delete", role: .destructive) {
+                store.delete(selectionItems)
+                selecting = false; selected.removeAll()
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This permanently removes them from the app gallery.")
+        }
     }
 
     private func tap(_ item: MediaItem, _ idx: Int) {
@@ -98,8 +108,7 @@ struct PhotoBankView: View {
                     Label("Add to Photos", systemImage: "square.and.arrow.down")
                 }
                 Button(role: .destructive) {
-                    store.delete(selectionItems)
-                    selecting = false; selected.removeAll()
+                    showBatchDelete = true
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }

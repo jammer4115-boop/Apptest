@@ -22,6 +22,23 @@ final class CameraManager: NSObject, ObservableObject {
 
     private var currentFacing: CameraFacing = .back
     private var mode: CaptureMode = .photo
+    private var backLens: BackLens = .wide
+    private var sentryTimer: Timer?
+
+    override init() {
+        super.init()
+        // Resume the session after an interruption (e.g. Control Center, a
+        // partial swipe) so recording survives until a full app exit.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(interruptionEnded),
+            name: AVCaptureSession.interruptionEndedNotification, object: session)
+    }
+
+    @objc private func interruptionEnded(_ note: Notification) {
+        sessionQueue.async {
+            if !self.session.isRunning { self.session.startRunning() }
+        }
+    }
 
     // Writer state — touched only on dataQueue
     private var writer: AVAssetWriter?
@@ -53,10 +70,11 @@ final class CameraManager: NSObject, ObservableObject {
 
     // MARK: - Configuration
 
-    func configure(facing: CameraFacing, resolution: Resolution, frameRate: FrameRate, mode: CaptureMode) {
+    func configure(facing: CameraFacing, resolution: Resolution, frameRate: FrameRate, mode: CaptureMode, lens: BackLens) {
         // Set synchronously so beginLockedSession / callbacks see the right values.
         self.mode = mode
         self.currentFacing = facing
+        self.backLens = lens
         sessionQueue.async {
             self.session.beginConfiguration()
 
@@ -122,7 +140,11 @@ final class CameraManager: NSObject, ObservableObject {
     }
 
     private func camera(for facing: CameraFacing) -> AVCaptureDevice? {
-        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: facing.devicePosition)
+        if facing == .back, backLens == .ultraWide,
+           let uw = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) {
+            return uw
+        }
+        return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: facing.devicePosition)
             ?? AVCaptureDevice.default(for: .video)
     }
 
@@ -162,15 +184,44 @@ final class CameraManager: NSObject, ObservableObject {
             self.motion.reset()
             self.lastMotionTime = Date.distantPast
         }
-        if mode == .video {
-            startRecording()
+        switch mode {
+        case .video: startRecording()
+        case .sentry: startSentry()
+        default: break
         }
     }
 
-    /// Called on quad-tap exit. Finishes any recording and stops the session.
+    /// Called on exit. Finishes any recording/sentry and stops the session.
     func endLockedSession() {
+        stopSentry()
         stopRecording { [weak self] in
             self?.stop()
+        }
+    }
+
+    // MARK: - Sentry (auto photo every 0.5s)
+
+    private func startSentry() {
+        DispatchQueue.main.async {
+            self.sentryTimer?.invalidate()
+            self.sentryTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+                self?.capturePhoto()
+            }
+        }
+    }
+
+    private func stopSentry() {
+        DispatchQueue.main.async {
+            self.sentryTimer?.invalidate()
+            self.sentryTimer = nil
+        }
+    }
+
+    /// Two-finger double-tap: start recording, or stop & save if already recording.
+    func toggleManualRecording() {
+        dataQueue.async {
+            if self.recording { self.stopRecording() }
+            else { self.startRecording() }
         }
     }
 

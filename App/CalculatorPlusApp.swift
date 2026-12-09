@@ -13,9 +13,10 @@ struct CalculatorPlusApp: App {
                 .statusBarHidden(true)
         }
         .onChange(of: scenePhase) { _, phase in
-            // Re-lock to the calculator whenever we leave the foreground, so a
-            // relaunch (or power off / on) always lands on the disguise.
-            if phase == .background {
+            // Re-lock to the front disguise when fully backgrounded. While in
+            // locked camera the capture view manages its own background handling
+            // (so Control Center / partial swipes don't drop recording).
+            if phase == .background, app.route != .lockedCamera {
                 app.relock()
             }
         }
@@ -37,5 +38,6 @@ struct RootView: View {
                 LockedCameraView()
             }
         }
+        .onAppear { Battery.enableMonitoring() }
     }
 }

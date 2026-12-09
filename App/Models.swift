@@ -49,43 +49,58 @@ enum FrameRate: Int, CaseIterable, Codable {
     var title: String { "\(rawValue) fps" }
 }
 
+enum BackLens: String, CaseIterable, Codable {
+    case wide, ultraWide
+
+    var title: String { self == .wide ? "Wide" : "Ultra Wide" }
+}
+
 enum CaptureMode: String, CaseIterable, Codable {
-    case photo, video, security
+    case photo, video, security, sentry
 
     var title: String {
         switch self {
         case .photo: return "Photo"
         case .video: return "Video"
-        case .security: return "Security Cam"
+        case .security: return "Security"
+        case .sentry: return "Sentry"
         }
     }
 }
 
 enum DisguiseType: String, CaseIterable, Codable {
-    case black, cover
+    case black, cover, lockScreen
 
     var title: String {
         switch self {
         case .black: return "Black Screen"
         case .cover: return "Cover Image"
+        case .lockScreen: return "Lock Screen"
         }
     }
 }
 
 enum EntryMode: String, CaseIterable, Codable {
-    case calculator, photo
+    case calculator, photo, settings
 
-    var title: String { self == .calculator ? "Calculator" : "Photo" }
+    var title: String {
+        switch self {
+        case .calculator: return "Calculator"
+        case .photo: return "Photo"
+        case .settings: return "Settings"
+        }
+    }
 }
 
 enum AppIconChoice: String, CaseIterable, Codable {
-    case calculator, iosCalculator, spotify
+    case calculator, iosCalculator, spotify, settings
 
     var title: String {
         switch self {
         case .calculator: return "Calculator"
         case .iosCalculator: return "Calculator (iOS)"
         case .spotify: return "Spotify"
+        case .settings: return "Settings"
         }
     }
 
@@ -95,6 +110,7 @@ enum AppIconChoice: String, CaseIterable, Codable {
         case .calculator: return nil
         case .iosCalculator: return "AppIconiOSCalc"
         case .spotify: return "AppIconSpotify"
+        case .settings: return "AppIconSettings"
         }
     }
 }

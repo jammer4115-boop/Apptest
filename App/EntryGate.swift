@@ -6,10 +6,10 @@ struct EntryGateView: View {
     @EnvironmentObject var app: AppState
 
     var body: some View {
-        if app.entryMode == .calculator {
-            CalculatorView()
-        } else {
-            PhotoEntryView()
+        switch app.entryMode {
+        case .calculator: CalculatorView()
+        case .photo: PhotoEntryView()
+        case .settings: SettingsDecoyView()
         }
     }
 }

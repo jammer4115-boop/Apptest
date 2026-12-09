@@ -3,9 +3,11 @@ import UIKit
 
 /// Transparent full-screen gesture layer.
 /// - `onSingleTap`: one finger, one tap (used for capture).
+/// - `onRecord`: two fingers, double tap (start/stop recording).
 /// - `onExit`: three fingers tapped three times in a row (used to exit/unlock).
 struct GestureCatcher: UIViewRepresentable {
     var onSingleTap: (() -> Void)? = nil
+    var onRecord: (() -> Void)? = nil
     var onExit: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -21,6 +23,14 @@ struct GestureCatcher: UIViewRepresentable {
             single.numberOfTouchesRequired = 1
             single.cancelsTouchesInView = false
             v.addGestureRecognizer(single)
+        }
+
+        if onRecord != nil {
+            let rec = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.record))
+            rec.numberOfTapsRequired = 2
+            rec.numberOfTouchesRequired = 2
+            rec.cancelsTouchesInView = false
+            v.addGestureRecognizer(rec)
         }
 
         if onExit != nil {
@@ -41,6 +51,7 @@ struct GestureCatcher: UIViewRepresentable {
         var parent: GestureCatcher
         init(_ parent: GestureCatcher) { self.parent = parent }
         @objc func single() { parent.onSingleTap?() }
+        @objc func record() { parent.onRecord?() }
         @objc func exit() { parent.onExit?() }
     }
 }

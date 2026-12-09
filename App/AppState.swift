@@ -29,6 +29,11 @@ final class AppState: ObservableObject {
     @Published var videoTapPhotoEnabled: Bool { didSet { d.set(videoTapPhotoEnabled, forKey: "videoTapPhoto") } }
     @Published var videoTapHaptic: Bool { didSet { d.set(videoTapHaptic, forKey: "videoTapHaptic") } }
 
+    // Recording behaviour + lens
+    @Published var autoRecordOnOpen: Bool { didSet { d.set(autoRecordOnOpen, forKey: "autoRecord") } }
+    @Published var twoFingerRecordEnabled: Bool { didSet { d.set(twoFingerRecordEnabled, forKey: "twoFingerRec") } }
+    @Published var backLens: BackLens { didSet { save(backLens.rawValue, "backLens") } }
+
     @Published var appIcon: AppIconChoice { didSet { save(appIcon.rawValue, "appIcon"); applyIcon() } }
 
     // Passcodes
@@ -50,14 +55,20 @@ final class AppState: ObservableObject {
         hasSeenLockHint = dd.bool(forKey: "hasSeenLockHint")
         videoTapPhotoEnabled = dd.object(forKey: "videoTapPhoto") as? Bool ?? true
         videoTapHaptic = dd.bool(forKey: "videoTapHaptic")
+        autoRecordOnOpen = dd.bool(forKey: "autoRecord")
+        twoFingerRecordEnabled = dd.object(forKey: "twoFingerRec") as? Bool ?? true
+        backLens = BackLens(rawValue: dd.string(forKey: "backLens") ?? "") ?? .wide
         appIcon = AppIconChoice(rawValue: dd.string(forKey: "appIcon") ?? "") ?? .calculator
         appPasscode = dd.string(forKey: "appPasscode") ?? "1738"
         bankPasscode = dd.string(forKey: "bankPasscode") ?? "1738"
+
+        // Cold launch goes straight into recording when auto-record is on.
+        route = autoRecordOnOpen ? .lockedCamera : .entry
     }
 
     private func save(_ value: String, _ key: String) { d.set(value, forKey: key) }
 
-    func relock() { route = .entry }
+    func relock() { route = autoRecordOnOpen ? .lockedCamera : .entry }
 
     // MARK: - App icon
 
