@@ -22,8 +22,11 @@ final class AppState: ObservableObject {
     // Front disguise + behaviour
     @Published var entryMode: EntryMode { didSet { save(entryMode.rawValue, "entryMode") } }
     @Published var requireGalleryPasscode: Bool { didSet { d.set(requireGalleryPasscode, forKey: "reqGalleryPass") } }
-    @Published var hasCustomCover: Bool { didSet { d.set(hasCustomCover, forKey: "hasCustomCover") } }
+    @Published var currentCover: String? { didSet { d.set(currentCover, forKey: "currentCover") } }
+    @Published var recentCovers: [String] { didSet { d.set(recentCovers, forKey: "recentCovers") } }
     @Published var hasSeenLockHint: Bool { didSet { d.set(hasSeenLockHint, forKey: "hasSeenLockHint") } }
+
+    var hasCustomCover: Bool { currentCover != nil }
 
     // Video-mode tap behaviour
     @Published var videoTapPhotoEnabled: Bool { didSet { d.set(videoTapPhotoEnabled, forKey: "videoTapPhoto") } }
@@ -33,6 +36,8 @@ final class AppState: ObservableObject {
     @Published var autoRecordOnOpen: Bool { didSet { d.set(autoRecordOnOpen, forKey: "autoRecord") } }
     @Published var twoFingerRecordEnabled: Bool { didSet { d.set(twoFingerRecordEnabled, forKey: "twoFingerRec") } }
     @Published var backLens: BackLens { didSet { save(backLens.rawValue, "backLens") } }
+    @Published var frontWideView: Bool { didSet { d.set(frontWideView, forKey: "frontWide") } }
+    @Published var sentryInterval: Double { didSet { d.set(sentryInterval, forKey: "sentryInterval") } }
 
     @Published var appIcon: AppIconChoice { didSet { save(appIcon.rawValue, "appIcon"); applyIcon() } }
 
@@ -51,13 +56,16 @@ final class AppState: ObservableObject {
         disguise = DisguiseType(rawValue: dd.string(forKey: "disguise") ?? "") ?? .black
         entryMode = EntryMode(rawValue: dd.string(forKey: "entryMode") ?? "") ?? .calculator
         requireGalleryPasscode = dd.object(forKey: "reqGalleryPass") as? Bool ?? true
-        hasCustomCover = dd.bool(forKey: "hasCustomCover")
+        currentCover = dd.string(forKey: "currentCover")
+        recentCovers = dd.stringArray(forKey: "recentCovers") ?? []
         hasSeenLockHint = dd.bool(forKey: "hasSeenLockHint")
         videoTapPhotoEnabled = dd.object(forKey: "videoTapPhoto") as? Bool ?? true
         videoTapHaptic = dd.bool(forKey: "videoTapHaptic")
         autoRecordOnOpen = dd.bool(forKey: "autoRecord")
         twoFingerRecordEnabled = dd.object(forKey: "twoFingerRec") as? Bool ?? true
         backLens = BackLens(rawValue: dd.string(forKey: "backLens") ?? "") ?? .wide
+        frontWideView = dd.bool(forKey: "frontWide")
+        sentryInterval = dd.object(forKey: "sentryInterval") as? Double ?? 2.0
         appIcon = AppIconChoice(rawValue: dd.string(forKey: "appIcon") ?? "") ?? .calculator
         appPasscode = dd.string(forKey: "appPasscode") ?? "1738"
         bankPasscode = dd.string(forKey: "bankPasscode") ?? "1738"
@@ -81,22 +89,45 @@ final class AppState: ObservableObject {
 
     // MARK: - Custom disguise/entry image
 
-    var customCoverURL: URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("custom_cover.jpg")
+    private var docs: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
+
+    private var coversDir: URL {
+        let u = docs.appendingPathComponent("covers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }
+
+    func coverURL(_ name: String) -> URL { coversDir.appendingPathComponent(name) }
 
     func customCoverImage() -> UIImage? {
-        hasCustomCover ? UIImage(contentsOfFile: customCoverURL.path) : nil
+        guard let c = currentCover else { return nil }
+        return UIImage(contentsOfFile: coverURL(c).path)
     }
 
+    /// Save a newly chosen cover, keep it as current, and remember the last 4.
     func setCustomCover(_ data: Data) {
-        try? data.write(to: customCoverURL)
-        hasCustomCover = true
+        let name = "cover_\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
+        try? data.write(to: coverURL(name))
+        var list = recentCovers.filter { $0 != name }
+        list.insert(name, at: 0)
+        if list.count > 4 {
+            for old in list[4...] { try? FileManager.default.removeItem(at: coverURL(old)) }
+            list = Array(list.prefix(4))
+        }
+        recentCovers = list
+        currentCover = name
     }
 
-    func clearCustomCover() {
-        try? FileManager.default.removeItem(at: customCoverURL)
-        hasCustomCover = false
+    func selectCover(_ name: String) { currentCover = name }
+
+    /// Back to the bundled default (the Spotify screenshot).
+    func clearCustomCover() { currentCover = nil }
+
+    func recentCoverImages() -> [(name: String, image: UIImage)] {
+        recentCovers.compactMap { n in
+            UIImage(contentsOfFile: coverURL(n).path).map { (n, $0) }
+        }
     }
 }

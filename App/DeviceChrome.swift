@@ -78,24 +78,36 @@ struct BatteryIcon: View {
     }
 }
 
-/// Live status bar: time on the left, signal/Wi-Fi/battery on the right.
+/// Live status bar sized to sit at the physical top of a Dynamic Island phone
+/// (iPhone 14 Pro and later, incl. iPhone 17). Time on the left, signal/Wi-Fi/
+/// battery on the right, optional Dynamic Island pill in the centre.
 /// Re-renders every second so the clock and battery stay current.
+/// Place it with `.ignoresSafeArea(edges: .top)` so it aligns with the real bar.
 struct LiveStatusBar: View {
+    var showIsland: Bool = false
+    var tint: Color = .white
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            HStack {
-                Text(Clock.statusTime(ctx.date))
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.white)
-                Spacer()
-                HStack(spacing: 6) {
-                    Image(systemName: "cellularbars").font(.system(size: 15))
-                    Image(systemName: "wifi").font(.system(size: 15))
-                    BatteryIcon(level: Battery.level, charging: Battery.charging)
+            ZStack {
+                HStack {
+                    Text(Clock.statusTime(ctx.date))
+                        .font(.system(size: 16, weight: .semibold))
+                    Spacer()
+                    HStack(spacing: 6) {
+                        Image(systemName: "cellularbars").font(.system(size: 15))
+                        Image(systemName: "wifi").font(.system(size: 15))
+                        BatteryIcon(level: Battery.level, charging: Battery.charging)
+                    }
                 }
-                .foregroundColor(.white)
+                .padding(.horizontal, 26)
+
+                if showIsland {
+                    Capsule().fill(Color.black).frame(width: 126, height: 37)
+                }
             }
-            .padding(.horizontal, 24)
+            .foregroundColor(tint)
+            .frame(height: 55)          // physical status-bar / island band
         }
     }
 }

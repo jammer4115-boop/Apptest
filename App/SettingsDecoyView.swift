@@ -13,7 +13,7 @@ struct SettingsDecoyView: View {
             Color.black.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                LiveStatusBar().padding(.top, 14).padding(.bottom, 10)
+                LiveStatusBar()
 
                 Text("Settings")
                     .font(.system(size: 30, weight: .bold))
@@ -30,6 +30,8 @@ struct SettingsDecoyView: View {
                     .padding(.bottom, 100)
                 }
             }
+
+            .ignoresSafeArea(edges: .top)
 
             searchBar
         }

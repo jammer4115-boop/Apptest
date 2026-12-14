@@ -10,7 +10,36 @@ struct EntryGateView: View {
         case .calculator: CalculatorView()
         case .photo: PhotoEntryView()
         case .settings: SettingsDecoyView()
+        case .black: BlackEntryView()
+        case .spotify: SpotifyEntryView()
         }
+    }
+}
+
+/// Plain black entry screen. Three-finger triple-tap to open.
+struct BlackEntryView: View {
+    @EnvironmentObject var app: AppState
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            GestureCatcher(onExit: { withAnimation { app.route = .home } })
+                .ignoresSafeArea()
+        }
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+    }
+}
+
+/// Functional Spotify entry screen (scrollable). Three-finger triple-tap to open.
+struct SpotifyEntryView: View {
+    @EnvironmentObject var app: AppState
+    var body: some View {
+        GestureContainer(onExit: { withAnimation { app.route = .home } }) {
+            SpotifyDisguiseView()
+        }
+        .ignoresSafeArea()
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
     }
 }
 

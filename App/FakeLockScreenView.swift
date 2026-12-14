@@ -12,47 +12,31 @@ struct FakeLockScreenView: View {
                 .scaledToFill()
                 .ignoresSafeArea()
 
-            // Slight darkening at the very top for status-bar legibility
             LinearGradient(colors: [.black.opacity(0.35), .clear],
                            startPoint: .top, endPoint: .center)
-                .frame(height: 220)
+                .frame(height: 240)
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                statusRow
-                    .padding(.top, 14)
+                LiveStatusBar(showIsland: true)
 
                 clockBlock
-                    .padding(.top, 34)
+                    .padding(.top, 30)
 
                 Spacer()
             }
+            .ignoresSafeArea(edges: .top)   // align the status bar with the real top
         }
         .onAppear { Battery.enableMonitoring() }
     }
 
-    private var statusRow: some View {
-        ZStack {
-            LiveStatusBar()
-            // Dynamic Island with a lock glyph
-            Capsule()
-                .fill(Color.black)
-                .frame(width: 126, height: 36)
-                .overlay(
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.9))
-                )
-        }
-    }
-
     private var clockBlock: some View {
         TimelineView(.everyMinute) { ctx in
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 Text(Clock.dateString(ctx.date))
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                 Text(Clock.timeString(ctx.date))
-                    .font(.system(size: 86, weight: .heavy))
+                    .font(.system(size: 96, weight: .heavy))
             }
             .foregroundColor(.white)
             .shadow(color: .black.opacity(0.35), radius: 8, y: 2)

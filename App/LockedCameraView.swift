@@ -12,21 +12,21 @@ struct LockedCameraView: View {
 
     var body: some View {
         ZStack {
-            // Static disguise
-            switch app.disguise {
-            case .cover:
-                DisguiseImageView()
-            case .lockScreen:
-                FakeLockScreenView()
-            case .black:
-                Color.black.ignoresSafeArea()
-            }
-
-            // Gesture layer: single-finger tap = capture, four-finger ×4 = exit
-            GestureCatcher(onSingleTap: handleCapture,
-                           onRecord: app.twoFingerRecordEnabled ? handleRecordToggle : nil,
-                           onExit: exitLocked)
+            if app.disguise == .spotify {
+                // Scrollable disguise: taps + scroll coexist via GestureContainer.
+                GestureContainer(onSingleTap: handleCapture,
+                                 onRecord: app.twoFingerRecordEnabled ? handleRecordToggle : nil,
+                                 onExit: exitLocked) {
+                    SpotifyDisguiseView()
+                }
                 .ignoresSafeArea()
+            } else {
+                disguiseBackground
+                GestureCatcher(onSingleTap: handleCapture,
+                               onRecord: app.twoFingerRecordEnabled ? handleRecordToggle : nil,
+                               onExit: exitLocked)
+                    .ignoresSafeArea()
+            }
 
             if showPrompt {
                 promptCard.transition(.opacity)
@@ -54,6 +54,15 @@ struct LockedCameraView: View {
             default:
                 break
             }
+        }
+    }
+
+    @ViewBuilder private var disguiseBackground: some View {
+        switch app.disguise {
+        case .cover: DisguiseImageView()
+        case .lockScreen: FakeLockScreenView()
+        case .black: Color.black.ignoresSafeArea()
+        case .spotify: Color.black.ignoresSafeArea()   // handled by the branch above
         }
     }
 
@@ -117,7 +126,9 @@ struct LockedCameraView: View {
                          resolution: app.resolution,
                          frameRate: app.frameRate,
                          mode: app.mode,
-                         lens: app.backLens)
+                         lens: app.backLens,
+                         sentryInterval: app.sentryInterval,
+                         frontWide: app.frontWideView)
         camera.beginLockedSession()
         ready = true
     }
@@ -145,8 +156,8 @@ struct LockedCameraView: View {
     }
 
     private func handleRecordToggle() {
+        Haptics.tap()                       // always confirm the gesture
         guard ready, app.mode == .photo || app.mode == .video else { return }
-        Haptics.tap()
         camera.toggleManualRecording()
     }
 

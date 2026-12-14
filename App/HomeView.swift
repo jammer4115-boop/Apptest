@@ -6,6 +6,7 @@ struct HomeView: View {
 
     @State private var showSettings = false
     @State private var showBank = false
+    @State private var showCompressor = false
 
     var body: some View {
         ZStack {
@@ -29,6 +30,7 @@ struct HomeView: View {
             .padding(.bottom, 24)
         }
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(app) }
+        .sheet(isPresented: $showCompressor) { CompressorView() }
         .fullScreenCover(isPresented: $showBank) { PhotoBankView().environmentObject(app) }
     }
 
@@ -99,6 +101,9 @@ struct HomeView: View {
             Button { showBank = true } label: {
                 tile(icon: "photo.on.rectangle", title: "Gallery",
                      subtitle: "\(store.items.count) item\(store.items.count == 1 ? "" : "s")")
+            }
+            Button { showCompressor = true } label: {
+                tile(icon: "arrow.down.right.and.arrow.up.left", title: "Compress", subtitle: nil)
             }
             Button { showSettings = true } label: {
                 tile(icon: "gearshape", title: "Settings", subtitle: nil)

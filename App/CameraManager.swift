@@ -23,7 +23,11 @@ final class CameraManager: NSObject, ObservableObject {
     private var currentFacing: CameraFacing = .back
     private var mode: CaptureMode = .photo
     private var backLens: BackLens = .wide
+    private var frontWide = false
     private var sentryTimer: Timer?
+    private var sentryInterval: Double = 2.0
+    private var sentryGrab = false
+    private var sentrySettle = 0
 
     override init() {
         super.init()
@@ -70,11 +74,14 @@ final class CameraManager: NSObject, ObservableObject {
 
     // MARK: - Configuration
 
-    func configure(facing: CameraFacing, resolution: Resolution, frameRate: FrameRate, mode: CaptureMode, lens: BackLens) {
+    func configure(facing: CameraFacing, resolution: Resolution, frameRate: FrameRate,
+                   mode: CaptureMode, lens: BackLens, sentryInterval: Double, frontWide: Bool) {
         // Set synchronously so beginLockedSession / callbacks see the right values.
         self.mode = mode
         self.currentFacing = facing
         self.backLens = lens
+        self.frontWide = frontWide
+        self.sentryInterval = sentryInterval
         sessionQueue.async {
             self.session.beginConfiguration()
 
@@ -95,6 +102,10 @@ final class CameraManager: NSObject, ObservableObject {
                 self.session.addInput(input)
                 self.videoInput = input
                 self.applyFrameRate(frameRate, to: device)
+            }
+
+            if facing == .front, frontWide, let device = self.videoInput?.device {
+                self.applyFrontWide(to: device)
             }
 
             // Audio input
@@ -148,6 +159,22 @@ final class CameraManager: NSObject, ObservableObject {
             ?? AVCaptureDevice.default(for: .video)
     }
 
+    /// The front lens has no ultra-wide hardware; this selects its widest-FOV
+    /// format, the widest view the single front camera can physically give.
+    private func applyFrontWide(to device: AVCaptureDevice) {
+        let candidates = device.formats.filter {
+            CMVideoFormatDescriptionGetDimensions($0.formatDescription).height >= 720
+        }
+        let pool = candidates.isEmpty ? device.formats : candidates
+        guard let widest = pool.max(by: { $0.videoFieldOfView < $1.videoFieldOfView }) else { return }
+        do {
+            try device.lockForConfiguration()
+            session.sessionPreset = .inputPriority
+            device.activeFormat = widest
+            device.unlockForConfiguration()
+        } catch { }
+    }
+
     private func applyFrameRate(_ fps: FrameRate, to device: AVCaptureDevice) {
         guard let range = device.activeFormat.videoSupportedFrameRateRanges.first else { return }
         let target = min(Double(fps.rawValue), range.maxFrameRate)
@@ -179,16 +206,16 @@ final class CameraManager: NSObject, ObservableObject {
     /// Called when the disguise is shown. Starts recording for Video mode;
     /// Security mode waits for motion; Photo mode just keeps the session hot.
     func beginLockedSession() {
+        if mode == .sentry {
+            startSentryBlips()        // camera stays OFF between shots
+            return
+        }
         start()
         dataQueue.async {
             self.motion.reset()
             self.lastMotionTime = Date.distantPast
         }
-        switch mode {
-        case .video: startRecording()
-        case .sentry: startSentry()
-        default: break
-        }
+        if mode == .video { startRecording() }
     }
 
     /// Called on exit. Finishes any recording/sentry and stops the session.
@@ -199,14 +226,26 @@ final class CameraManager: NSObject, ObservableObject {
         }
     }
 
-    // MARK: - Sentry (auto photo every 0.5s)
+    // MARK: - Sentry (power the camera on only for a single frame each interval)
 
-    private func startSentry() {
+    private func startSentryBlips() {
         DispatchQueue.main.async {
             self.sentryTimer?.invalidate()
-            self.sentryTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-                self?.capturePhoto()
+            self.blipCapture()                       // first shot right away
+            let interval = max(0.5, self.sentryInterval)
+            self.sentryTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+                self?.blipCapture()
             }
+        }
+    }
+
+    private func blipCapture() {
+        sessionQueue.async {
+            if !self.session.isRunning { self.session.startRunning() }
+        }
+        dataQueue.async {
+            self.sentryGrab = true
+            self.sentrySettle = 2                     // let exposure settle a frame or two
         }
     }
 
@@ -215,6 +254,7 @@ final class CameraManager: NSObject, ObservableObject {
             self.sentryTimer?.invalidate()
             self.sentryTimer = nil
         }
+        dataQueue.async { self.sentryGrab = false }
     }
 
     /// Two-finger double-tap: start recording, or stop & save if already recording.
@@ -356,6 +396,19 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
 
     private func handleVideo(_ sampleBuffer: CMSampleBuffer) {
         guard let pixel = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+
+        // Sentry blip: grab one settled frame, then power the camera back down.
+        if mode == .sentry {
+            if sentryGrab {
+                if sentrySettle > 0 { sentrySettle -= 1; return }
+                sentryGrab = false
+                saveStill(from: pixel)
+                sessionQueue.async {
+                    if self.session.isRunning { self.session.stopRunning() }
+                }
+            }
+            return
+        }
 
         // In-video still grab (Video mode tap)
         if wantsStill {

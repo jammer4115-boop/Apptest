@@ -69,25 +69,28 @@ enum CaptureMode: String, CaseIterable, Codable {
 }
 
 enum DisguiseType: String, CaseIterable, Codable {
-    case black, cover, lockScreen
+    case black, cover, lockScreen, spotify
 
     var title: String {
         switch self {
         case .black: return "Black Screen"
         case .cover: return "Cover Image"
         case .lockScreen: return "Lock Screen"
+        case .spotify: return "Spotify (functional)"
         }
     }
 }
 
 enum EntryMode: String, CaseIterable, Codable {
-    case calculator, photo, settings
+    case calculator, photo, settings, black, spotify
 
     var title: String {
         switch self {
         case .calculator: return "Calculator"
         case .photo: return "Photo"
         case .settings: return "Settings"
+        case .black: return "Black Screen"
+        case .spotify: return "Spotify (functional)"
         }
     }
 }

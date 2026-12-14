@@ -37,6 +37,11 @@ enum Exporter {
         }
     }
 
+    /// Save an arbitrary video file (e.g. a freshly compressed one) to Photos.
+    static func addVideoFile(_ url: URL, completion: @escaping (Bool) -> Void) {
+        performAdd { $0.creationRequestForAssetFromVideo(atFileURL: url) } completion: { completion($0) }
+    }
+
     // MARK: - Internals
 
     private static func performAdd(_ changes: @escaping (PHAssetCreationRequest.Type) -> Void,
